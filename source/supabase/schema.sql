@@ -89,12 +89,23 @@ alter table public.family_passes enable row level security;
 revoke all on public.family_passes from anon, authenticated;
 
 -- An owner makes a one-use pass (expires in 14 days; at most 10 waiting at once).
+-- The app's admin: an owner of the first family made in this project (the one that needed no pass).
+-- Only the admin can invite friends to start their own family; the families they start cannot pass it on.
+create or replace function public.is_app_admin()
+returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (
+    select 1 from public.household_members m
+    where m.user_id = auth.uid() and m.role = 'owner'
+      and m.household_id = (select h.id from public.households h order by h.created_at, h.id limit 1)
+  );
+$$;
+
 create or replace function public.make_family_pass()
 returns text language plpgsql security definer set search_path = '' as $$
 declare c text;
 begin
   if auth.uid() is null then raise exception 'not signed in'; end if;
-  if not exists (select 1 from public.household_members m where m.user_id = auth.uid() and m.role = 'owner') then raise exception 'not allowed'; end if;
+  if not public.is_app_admin() then raise exception 'not allowed'; end if;
   if (select count(*) from public.family_passes where made_by = auth.uid() and used_by is null and expires_at > now()) >= 10 then raise exception 'too many passes'; end if;
   c := public.new_code() || public.new_code();
   insert into public.family_passes (code) values (c);
@@ -152,9 +163,9 @@ begin
 end $$;
 
 revoke all on function public.create_household(text, text, jsonb, text), public.join_household(text, text),
-  public.reset_invites(uuid), public.remove_member(uuid, uuid), public.new_code(), public.make_family_pass() from public, anon;
+  public.reset_invites(uuid), public.remove_member(uuid, uuid), public.new_code(), public.make_family_pass(), public.is_app_admin() from public, anon;
 grant execute on function public.create_household(text, text, jsonb, text), public.join_household(text, text),
-  public.reset_invites(uuid), public.remove_member(uuid, uuid), public.make_family_pass() to authenticated;
+  public.reset_invites(uuid), public.remove_member(uuid, uuid), public.make_family_pass(), public.is_app_admin() to authenticated;
 
 -- Live updates: other phones see changes within a second or two.
 do $$ begin

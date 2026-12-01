@@ -190,6 +190,13 @@ export function decodeSetup(text: string): { u: string; k: string; p: string } |
 }
 
 /** Owner: a one-use pass for a friend's own family (good for 14 days). */
+/** Whether this phone may invite friends to start their own family (only the app's admin: an owner of the first family). */
+export async function canInviteFriends(cfg: FamilyConfig): Promise<boolean> {
+  const { data, error } = await client(cfg.url, cfg.key).rpc('is_app_admin');
+  if (error) return false;
+  return data === true;
+}
+
 export async function makeFamilyPass(cfg: FamilyConfig): Promise<string> {
   const { data, error } = await client(cfg.url, cfg.key).rpc('make_family_pass');
   if (error) {

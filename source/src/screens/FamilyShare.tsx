@@ -3,7 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, Share, TextInput, View } from 'react-native';
 import { useApp } from '../state';
 import {
-  FamilyConfig, FamilyError, Member, checkConnection, createFamily, decodeInvite, decodeSetup, encodeInvite, encodeSetup, makeFamilyPass, familyInfo, joinFamily, leaveFamily, removeMember, resetInvites,
+  FamilyConfig, FamilyError, Member, canInviteFriends, checkConnection, createFamily, decodeInvite, decodeSetup, encodeInvite, encodeSetup, makeFamilyPass, familyInfo, joinFamily, leaveFamily, removeMember, resetInvites,
 } from '../sync/family';
 import { Avatar, Button, C, Card, Chip, H2, Icon, Label, Notice, Row, Text, s } from '../ui';
 
@@ -133,6 +133,9 @@ function Connected({ family }: { family: FamilyConfig }) {
   const [shown, setShown] = useState<string | null>(null);
   const parent = family.role !== 'helper';
 
+  // only the admin (Jack) can let friends start a family; the families they start can't pass it on
+  const [admin, setAdmin] = useState(false);
+  useEffect(() => { canInviteFriends(family).then(setAdmin).catch(() => setAdmin(false)); }, [family]);
   useEffect(() => {
     familyInfo(family).then(setInfo).catch(() => setError("Couldn't load the family. Check the internet connection."));
   }, [family, tick]);
@@ -218,11 +221,11 @@ function Connected({ family }: { family: FamilyConfig }) {
         </>
       )}
 
-      {family.role === 'owner' && (
+      {admin && (
         <>
           <Label>Let a friend try it</Label>
           <Text style={{ color: C.muted, fontSize: 13, lineHeight: 19, marginBottom: 8 }}>
-            Your friend gets their own separate family on your Supabase and Gemini. They can't see your family, and you can't see theirs. Send them the link: they only choose a family name and type their own name.
+            Your friend gets their own separate family on your Supabase and Gemini. They can't see your family, and you can't see theirs, and they can't invite other families. Send them the link: they only choose a family name and type their own name.
           </Text>
           <Row style={{ gap: 8 }}>
             {friendBusy ? <ActivityIndicator color={C.brand} /> : <Button kind="ghost" icon="gift-outline" label="Invite a friend to start their own family" onPress={inviteFriend} />}
