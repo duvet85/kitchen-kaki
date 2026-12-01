@@ -8,7 +8,7 @@ import { mealFor } from '../data/categories';
 import { MEAL_LABEL, mealChoices, mealKey, mealOn, placeMeal, removeMeal, setMealPlanned } from '../engine/meals';
 import { dishCost, groceryFit, roughMoney } from '../engine/grocery';
 import { planDayName, MEAL_KINDS, exclusionReasons, familyScore, isCooked } from '../engine/planner';
-import { newId, useApp } from '../state';
+import { newId, useApp, useCosts } from '../state';
 import { PlannedMealKind, Recipe } from '../types';
 import { Button, C, Chip, F, Icon, IconButton, Row, Text, chillies } from '../ui';
 import { DishDetail } from './DishSheets';
@@ -44,6 +44,7 @@ export function MealRow({ day, kind }: { day: number; kind: PlannedMealKind }) {
   const gate = useTripGate(state);
   const [picking, setPicking] = useState(false);
   const [detail, setDetail] = useState<Recipe | null>(null);
+  const costs = useCosts();
   const m = mealOn(plan, day, kind);
   const r = m ? RECIPES.find((x) => x.id === m.recipeId) : undefined;
   const cooked = !!m && isCooked(plan, { recipeId: m.recipeId, day: m.day, isNew: false });
@@ -56,7 +57,7 @@ export function MealRow({ day, kind }: { day: number; kind: PlannedMealKind }) {
         {r
           ? <Pressable onPress={() => setDetail(r)} accessibilityRole="button" accessibilityLabel={`See ${r.name}`}><Text style={{ fontFamily: F.display, fontSize: 15 }}>{r.name}</Text></Pressable>
           : <Text style={{ color: C.muted, fontSize: 13 }}>Nothing planned</Text>}
-        {r && <Text style={{ color: C.muted, fontSize: 12 }}>{r.minutes} min · {roughMoney(dishCost(r))}{cooked ? ' · cooked' : ''}</Text>}
+        {r && <Text style={{ color: C.muted, fontSize: 12 }}>{r.minutes} min{costs ? ` · ${roughMoney(dishCost(r))}` : ''}{cooked ? ' · cooked' : ''}</Text>}
         {r && <PotRating recipe={r} size={14} />}
       </View>
       {!cooked && (r
@@ -100,6 +101,7 @@ function MealPicker({ day, kind, current, onPick, onClose }: { day: number; kind
     .sort((a, b) => b.sc - a.sc), [state, kind, current, sent]);
   const leftOut = useMemo(() => RECIPES.filter((r) => mealFor(r, state) === kind).map((r) => ({ r, why: exclusionReasons(r, state.members) })).filter((x) => x.why.length), [state, kind]);
   const [preview, setPreview] = useState<Recipe | null>(null);
+  const costs = useCosts();
   const L = MEAL_LABEL[kind];
   const elsewhere = (id: string) => (plan.meals ?? []).filter((m) => m.meal === kind && m.recipeId === id && m.day !== day).map((m) => planDayName(plan, m.day));
   return (
@@ -118,7 +120,7 @@ function MealPicker({ day, kind, current, onPick, onClose }: { day: number; kind
           <DishPhoto recipe={r} size={56} />
           <View style={{ flex: 1, gap: 3 }}>
             <Text style={{ fontFamily: F.display, fontSize: 15 }}>{r.name}</Text>
-            <Text style={{ color: C.muted, fontSize: 12 }}>{cap(r.cuisine)} · {r.minutes} min · {chillies(r.spice)} · {roughMoney(dishCost(r))}</Text>
+            <Text style={{ color: C.muted, fontSize: 12 }}>{cap(r.cuisine)} · {r.minutes} min · {chillies(r.spice)}{costs ? ` · ${roughMoney(dishCost(r))}` : ''}</Text>
             <PotRating recipe={r} />
             <Row style={{ gap: 4 }}>
               {fit && (fit.toBuy.length === 0

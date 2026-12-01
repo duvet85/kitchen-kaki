@@ -346,7 +346,7 @@ export const TOPIC_REPLY: Record<Topic, string> = {
   remove: "To take a dish off, open the Menu tab and tap Remove on it. I won't remove dishes by myself.",
   swap: "To change one dish, open the Menu tab and tap Swap on it. Or tell me what's wrong with it (no prawns, too spicy, need something quick, someone unwell) and I'll suggest swaps.",
   guests: "I can't plan for extra people yet. On the Menu tab, tap +Dish on that day to add another dish. The shopping list will update.",
-  cheaper: "I can't re-price the week yet. The Menu tab shows a ballpark cost for each dish and the week, and Swap shows the cost of each choice so you can pick cheaper ones.",
+  cheaper: "I can't re-price the week yet. The Menu tab shows a ballpark cost for each dish and the week, and Swap shows the cost of each choice so you can pick cheaper ones. (If costs are switched off, turn them on in Menu settings.)",
   spicier: "Spice follows what each person said in the quiz. Change it on the Family tab, or tap Swap on a dish to pick a spicier one.",
   festival: "Festival menus aren't built in yet. Tap +Dish on that day on the Menu tab to add the dishes you want.",
   fasting: "I don't plan around fasting yet. Tell me which dishes to change (for example \"no meat\" or \"vegetarian\" for a day) and I'll suggest swaps, or tap Swap on the Menu tab.",

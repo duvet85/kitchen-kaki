@@ -208,3 +208,6 @@ export function useApp() {
 }
 
 export const newId = () => Math.random().toString(36).slice(2, 9);
+
+/** Whether the family shows costs (on unless the owner switched them off in Menu settings). */
+export const useCosts = () => useApp().state.settings.showCosts !== false;

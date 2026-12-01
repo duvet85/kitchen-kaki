@@ -18,7 +18,7 @@ import { cookName, helperOf, isMastered, localDate } from '../engine/recognition
 import { planDayName } from '../engine/planner';
 import { TIP_TEXT, tk } from '../i18n-kitchen';
 import { LANGS } from '../i18n';
-import { newId, useApp } from '../state';
+import { newId, useApp, useCosts } from '../state';
 import { FamilyError } from '../sync/family';
 import { Lang, Lesson, LessonStep, Recipe } from '../types';
 import { Button, C, Card, Chip, F, Icon, Label, Notice, Row, Text, chillies, s, useLayout } from '../ui';
@@ -110,6 +110,7 @@ export function LessonPlanner({ onClose, editing }: { onClose: () => void; editi
   const lang = state.settings.helperLang;
   const helper = cookName(state);
   const pool = useMemo(() => candidates(state), [state]);
+  const costs = useCosts();
   const trio = SLOTS.map((s) => picks[s]).filter(Boolean).map((id) => recipeById(id!));
   const { steps, early } = buildTimeline(trio);
   const problems = trioProblems(state, trio);
@@ -260,7 +261,7 @@ export function LessonPlanner({ onClose, editing }: { onClose: () => void; editi
             {groc.toBuy.length > 0
               ? <Text style={{ lineHeight: 20 }}><Text style={{ fontWeight: '700', color: C.amber }}>{groc.toBuy.length} to buy: </Text>{groc.toBuy.map((k) => CATALOGUE[k]?.name ?? k).join(', ')}</Text>
               : <Text style={{ color: C.green, fontWeight: '600' }}>Nothing extra to buy.</Text>}
-            {groc.toBuy.length > 0 && <Text style={{ color: C.muted, fontSize: 12 }}>About {roughMoney(groc.cost)} extra (sample prices, not real NTUC prices).</Text>}
+            {costs && groc.toBuy.length > 0 && <Text style={{ color: C.muted, fontSize: 12 }}>About {roughMoney(groc.cost)} extra (sample prices, not real NTUC prices).</Text>}
             {day !== null && menuMode !== 'separate' && trio.filter((r) => state.plan?.dishes.some((d) => d.recipeId === r.id && d.day !== day)).map((r) => (
               <Text key={r.id} style={{ color: C.amber, fontSize: 12 }}>{r.name} is also on {state.plan!.dishes.filter((d) => d.recipeId === r.id && d.day !== day).map((d) => planDayName(state.plan, d.day)).join(', ')}'s menu: buy enough for both days, or swap that day's dish.</Text>
             ))}

@@ -202,7 +202,7 @@ export function familyScore(r: Recipe, state: AppState): number {
   const rating = state.ratings[r.id];
   if (rating) s += (rating - 3) * 1.5;
   s += learnBias(r, state);
-  if (state.settings.weeklyBudget > 0) {
+  if (state.settings.weeklyBudget > 0 && state.settings.showCosts !== false) {
     const perDish = state.settings.weeklyBudget / dishesPerWeek(state);
     const cost = dishCost(r);
     if (cost > perDish) s -= Math.min(4, (cost / perDish - 1) * 3);

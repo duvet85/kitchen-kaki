@@ -14,7 +14,7 @@ import { qtyLabel } from '../i18n-units';
 import { DAY_NAMES, addDays, dateOfPlanDay, dishKey, householdSpiceCap, isCooked, startDateOf, weekdayOfPlanDay } from '../engine/planner';
 import { fromPastView, pastView, weekForToday } from '../engine/weeks';
 import { LANGS, t } from '../i18n';
-import { StateLens, newId, useApp } from '../state';
+import { StateLens, newId, useApp, useCosts } from '../state';
 import DishPhoto from '../DishPhoto';
 import { KakiSays } from '../Kaki';
 import { Lang } from '../types';
@@ -219,6 +219,7 @@ function Shopping({ lang }: { lang: Lang }) {
   const [pricing, setPricing] = useState<{ item: string; text: string } | null>(null);
   const [receipt, setReceipt] = useState(false);
   const [allPrices, setAllPrices] = useState(false);
+  const costs = useCosts();
   const savePrice = (item: string, text: string) => {
     const n = Number(text.replace(/[^0-9.]/g, ''));
     // each price paid is added to the item's record (the cost uses the average of the latest few); empty clears them
@@ -289,13 +290,13 @@ function Shopping({ lang }: { lang: Lang }) {
                 </Row>
               )}
               {(state.lateItems ?? []).includes(l.item) && !done && <View style={{ marginRight: 8 }}><Chip tone="new" icon="sparkles" label={t('newItem', lang)} /></View>}
-              <Pressable onPress={() => setPricing(pricing?.item === l.item ? null : { item: l.item, text: '' })} hitSlop={8} accessibilityRole="button"
+              {costs && <Pressable onPress={() => setPricing(pricing?.item === l.item ? null : { item: l.item, text: '' })} hitSlop={8} accessibilityRole="button"
                 accessibilityLabel={`${t('whatPaid', lang)} ${l.info.name}`} style={{ alignItems: 'flex-end' }}>
                 <Text style={{ fontWeight: '700', color: done ? C.faint : C.ink, textDecorationLine: 'underline', textDecorationStyle: 'dotted' }}>{hasPaidPrice(l.item) ? `$${priceOf(l.item).toFixed(2)}` : roughMoney(priceOf(l.item))}</Text>
                 <Text style={{ fontSize: 10, color: hasPaidPrice(l.item) ? C.green : C.faint, fontWeight: '700' }}>{hasPaidPrice(l.item) ? t('paidPrice', lang) : t('samplePrice', lang)}</Text>
-              </Pressable>
+              </Pressable>}
             </Row>
-            {pricing?.item === l.item && (
+            {costs && pricing?.item === l.item && (
               <View style={{ marginTop: 8, gap: 6 }}>
                 <Text style={{ color: C.muted, fontSize: 13 }}>{t('whatPaid', lang)} ({qtyLabel(l.info.pack, lang)})</Text>
                 <Row style={{ flexWrap: 'nowrap', gap: 6, alignItems: 'center' }}>
@@ -346,17 +347,21 @@ function Shopping({ lang }: { lang: Lang }) {
 
   return (
     <>
-      {allPrices && <PricesSheet recipeIds={planRecipeIds(plan)} lang={lang} onClose={() => setAllPrices(false)} />}
-      {receipt && <ScanReceipt items={fresh.map((l) => l.item)} lang={lang} onClose={() => setReceipt(false)} />}
+      {costs && allPrices && <PricesSheet recipeIds={planRecipeIds(plan)} lang={lang} onClose={() => setAllPrices(false)} />}
+      {costs && receipt && <ScanReceipt items={fresh.map((l) => l.item)} lang={lang} onClose={() => setReceipt(false)} />}
       <Card style={{ backgroundColor: C.brand, ...(isTablet ? { maxWidth: 520 } : {}) }}>
-        <Text style={{ color: '#C9D3A0', fontSize: 12, fontWeight: '700', letterSpacing: 1.2 }}>{t('estTotal', lang).toUpperCase()}</Text>
-        <Text style={{ color: '#fff', fontFamily: F.displayX, fontSize: 30, letterSpacing: -1 }}>{ballpark(total)}</Text>
-        <Text style={{ color: '#E4E8CF', fontSize: 13, marginBottom: 6 }}>{boughtCount}/{toGet} {t('bought', lang)}</Text>
-        <Text style={{ color: '#E4E8CF', fontSize: 12, marginBottom: 8, lineHeight: 17 }}>{t('pricesHint', lang, { n: paidCount, m: fresh.length })}</Text>
-        <Row style={{ gap: 8, marginBottom: 12 }}>
-          <Chip icon="receipt-outline" label={t('scanReceipt', lang)} onPress={() => setReceipt(true)} />
-          <Chip icon="pricetags-outline" label={t('realPrices', lang)} onPress={() => setAllPrices(true)} />
-        </Row>
+        {costs ? <>
+          <Text style={{ color: '#C9D3A0', fontSize: 12, fontWeight: '700', letterSpacing: 1.2 }}>{t('estTotal', lang).toUpperCase()}</Text>
+          <Text style={{ color: '#fff', fontFamily: F.displayX, fontSize: 30, letterSpacing: -1 }}>{ballpark(total)}</Text>
+          <Text style={{ color: '#E4E8CF', fontSize: 13, marginBottom: 6 }}>{boughtCount}/{toGet} {t('bought', lang)}</Text>
+          <Text style={{ color: '#E4E8CF', fontSize: 12, marginBottom: 8, lineHeight: 17 }}>{t('pricesHint', lang, { n: paidCount, m: fresh.length })}</Text>
+          <Row style={{ gap: 8, marginBottom: 12 }}>
+            <Chip icon="receipt-outline" label={t('scanReceipt', lang)} onPress={() => setReceipt(true)} />
+            <Chip icon="pricetags-outline" label={t('realPrices', lang)} onPress={() => setAllPrices(true)} />
+          </Row>
+        </> : (
+          <Text style={{ color: '#fff', fontFamily: F.displayX, fontSize: 26, letterSpacing: -1, marginBottom: 12 }}>{boughtCount}/{toGet} {t('bought', lang)}</Text>
+        )}
         <View style={{ height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.25)', marginBottom: 12, overflow: 'hidden' }}>
           <View style={{ width: `${toGet ? (boughtCount / toGet) * 100 : 0}%`, height: '100%', backgroundColor: '#fff' }} />
         </View>

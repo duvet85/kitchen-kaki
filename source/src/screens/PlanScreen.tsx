@@ -9,7 +9,7 @@ import { healthFlags, mildTip } from '../engine/health';
 import {
   DAY_NAMES, planDayName, dateOfPlanDay, startDateOf, withStart, weekdayOf, FAVOURITE_FROM, MEAL_KINDS, addDays, buildWeekPlan, eligibleRecipes, isCooked, isSoup, mealsOn, lovedBy, menuProgress, missingFavourite, mondayOf, pickedSoupDays, vegGap, soupDaysFor, soupsPerWeek, spiceRule, spreadSoupDays,
 } from '../engine/planner';
-import { StateLens, useApp } from '../state';
+import { StateLens, useApp, useCosts } from '../state';
 import { draftNextWeek, draftView, fromDraftView, restartWeeks, takeBackWeek } from '../engine/weeks';
 import DishPhoto from '../DishPhoto';
 import { photoFor } from '../data/photos';
@@ -123,26 +123,29 @@ function PlanBody({ switcher, draftOfNext, sentWeek, onOpenNext }: { switcher: R
   const unrated = plan?.status === 'confirmed' ? ids.filter((id) => !state.ratings[id]).length : 0;
   const newCount = plan?.dishes.filter((d) => d.isNew).length ?? 0;
   const soups = soupsPerWeek(state);
-  const overBudget = settings.weeklyBudget > 0 && cost.fresh * 0.9 > settings.weeklyBudget;
+  const costs = useCosts();
+  const overBudget = costs && settings.weeklyBudget > 0 && cost.fresh * 0.9 > settings.weeklyBudget;
 
   return (
     <Screen eyebrow="Step 3" title="Weekly menu" subtitle={`We suggest the week's dishes. You check them, then your ${cookL()} gets the recipes and one shopping list.`}>
       {switcher}
       {draftOfNext && <Notice tone="brand" icon="eye-off-outline">Your {cookL()} still sees week {sentWeek} until you send this one. Sending it starts a fresh shopping list.</Notice>}
       {plan && !searching && <WeekStart />}
-      {plan && pricesOpen && <PricesSheet recipeIds={planRecipeIds(plan)} lang="en" onClose={() => setPricesOpen(false)} />}
+      {plan && costs && pricesOpen && <PricesSheet recipeIds={planRecipeIds(plan)} lang="en" onClose={() => setPricesOpen(false)} />}
       <Grid cols={isTablet ? 2 : 1}>
       {plan && !searching && (
         <Card style={{ backgroundColor: C.brand, padding: 18 }}>
           <Row style={{ justifyContent: 'space-between', flexWrap: 'nowrap' }}>
             <View style={{ flex: 1 }}>
               <Text style={{ color: '#C9D3A0', fontSize: 12, fontWeight: '700', letterSpacing: 1.2 }}>WEEK {plan.weekNo} · {fmtDay(startDateOf(plan)).toUpperCase()} TO {fmtDay(addDays(startDateOf(plan), 6)).toUpperCase()}</Text>
+              {costs && <>
               <Text style={{ color: '#fff', fontFamily: F.displayX, fontSize: 32, marginTop: 4, letterSpacing: -1 }}>{ballpark(cost.fresh)}</Text>
               <Text style={{ color: '#E4E8CF', fontSize: 13 }}>{cost.paid ? `a rough guide: ${cost.paid} of ${cost.items} items use prices your family paid, the rest are sample prices` : 'a rough guide from sample prices, not real shop prices yet'} · {roughMoney(cost.fresh / Math.max(1, ids.length))} a dish</Text>
               <Pressable onPress={() => setPricesOpen(true)} accessibilityRole="button" style={{ alignSelf: 'flex-start', marginTop: 8, flexDirection: 'row', gap: 6, alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.16)', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6 }}>
                 <Icon name="pricetags-outline" size={14} color="#fff" />
                 <Text style={{ color: '#fff', fontSize: 13, fontWeight: '700' }}>Real prices and dish costs</Text>
               </Pressable>
+              </>}
             </View>
             <View style={{ backgroundColor: plan.status === 'draft' ? '#FFF0D2' : '#E9EDCF', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 5, flexDirection: 'row', gap: 4, alignItems: 'center' }}>
               <Icon name={plan.status === 'draft' ? 'eye-off-outline' : 'checkmark-circle'} size={13} color={plan.status === 'draft' ? C.amber : C.green} />
@@ -185,7 +188,7 @@ function PlanBody({ switcher, draftOfNext, sentWeek, onOpenNext }: { switcher: R
               </View>
             );
           })()}
-          {settings.weeklyBudget > 0 && (
+          {costs && settings.weeklyBudget > 0 && (
             <Text style={{ marginTop: 12, color: overBudget ? '#FFD9D4' : '#E4E8CF', fontWeight: '600', fontSize: 13 }}>
               {overBudget
                 ? `Likely over your $${settings.weeklyBudget} budget. Swap a pricey dish.`
@@ -204,8 +207,7 @@ function PlanBody({ switcher, draftOfNext, sentWeek, onOpenNext }: { switcher: R
             <View style={{ flex: 1 }}>
               <H2>Menu settings</H2>
               <Text style={{ color: C.muted, fontSize: 13, lineHeight: 19 }}>
-                {settings.daysPerWeek} days × {settings.dishesPerDay} dishes · {mealsOn(state).length ? `with ${mealsOn(state).join(' and ')} · ` : ''}{soups ? `${soups} soup${soups === 1 ? '' : 's'} a week` : 'no soups'} · {settings.newPerDay} new a day when settled ·{' '}
-                {settings.weeklyBudget ? `$${settings.weeklyBudget} budget` : 'no budget'}
+                {settings.daysPerWeek} days × {settings.dishesPerDay} dishes · {mealsOn(state).length ? `with ${mealsOn(state).join(' and ')} · ` : ''}{soups ? `${soups} soup${soups === 1 ? '' : 's'} a week` : 'no soups'} · {settings.newPerDay} new a day when settled {costs ? ` · ${settings.weeklyBudget ? `$${settings.weeklyBudget} budget` : 'no budget'}` : ' · costs off'}
               </Text>
             </View>
             <Icon name={showSettings ? 'chevron-up' : 'chevron-down'} size={20} color={C.muted} />
@@ -227,9 +229,17 @@ function PlanBody({ switcher, draftOfNext, sentWeek, onOpenNext }: { switcher: R
               <Stepper value={settings.newPerDay} min={0} max={Math.min(2, settings.dishesPerDay)} onChange={(v) => setSettings({ newPerDay: v })} />
             </Setting>
             <MealToggles />
-            <Setting label="Weekly grocery budget" hint="With a budget, cheaper dishes are preferred.">
-              <Stepper value={settings.weeklyBudget / 10} min={0} max={40} format={(v) => (v ? `$${v * 10}` : 'No limit')} onChange={(v) => setSettings({ weeklyBudget: v * 10 })} />
+            <Setting label="Show costs and prices" hint="Off hides every price, dish and week cost, the budget and receipt scanning, for you and your cook. Prices already entered are kept for when you switch it back on.">
+              <Row style={{ gap: 6 }}>
+                <Chip label="On" selected={costs} tone={costs ? 'brand' : 'plain'} onPress={() => setSettings({ showCosts: undefined })} />
+                <Chip label="Off" selected={!costs} tone={!costs ? 'brand' : 'plain'} onPress={() => setSettings({ showCosts: false })} />
+              </Row>
             </Setting>
+            {costs && (
+              <Setting label="Weekly grocery budget" hint="With a budget, cheaper dishes are preferred.">
+                <Stepper value={settings.weeklyBudget / 10} min={0} max={40} format={(v) => (v ? `$${v * 10}` : 'No limit')} onChange={(v) => setSettings({ weeklyBudget: v * 10 })} />
+              </Setting>
+            )}
           </View>
         )}
         <Notice tone="brand" icon="flame-outline">
@@ -508,6 +518,7 @@ function DayNote({ dish }: { dish: PlannedDish }) {
 
 function DishCard({ recipe: r, dish, weekIds, spiceCap, onSwap, onRemove, onOpen, handle }: { recipe: Recipe; dish: PlannedDish; weekIds: string[]; spiceCap: number; onSwap?: () => void; onRemove?: () => void; onOpen: () => void; handle?: React.ReactNode }) {
   const { state } = useApp();
+  const costs = useCosts();
   const rating = state.ratings[r.id];
   const hasPhoto = !!(photoFor(r.id) || r.imageUrl || state.userPhotos?.[r.id]);
   const tip = mildTip(r, spiceCap);
@@ -524,7 +535,7 @@ function DishCard({ recipe: r, dish, weekIds, spiceCap, onSwap, onRemove, onOpen
             <Pressable style={{ flex: 1 }} onPress={onOpen} accessibilityRole="link" accessibilityLabel={`See ingredients and steps of ${r.name}`}>
               <Text style={{ fontFamily: F.display, fontSize: 16, lineHeight: 21, color: C.brandDeep, textDecorationLine: 'underline', textDecorationColor: C.line }}>{r.name}</Text>
             </Pressable>
-            <Text style={{ fontWeight: '700', fontSize: 15 }}>{roughMoney(dishCost(r, weekIds))}</Text>
+            {costs && <Text style={{ fontWeight: '700', fontSize: 15 }}>{roughMoney(dishCost(r, weekIds))}</Text>}
           </Row>
           <Text style={{ color: C.muted, fontSize: 13 }}>{cap(r.cuisine)} · {r.minutes} min · {chillies(r.spice)}</Text>
           <View style={{ marginTop: 6 }}><PotRating recipe={r} /></View>

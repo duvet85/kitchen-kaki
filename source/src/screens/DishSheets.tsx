@@ -8,7 +8,7 @@ import { PHOTOS } from '../data/photos';
 import ManualRecipe from './ManualRecipe';
 import { dishCost, dishCostInfo, dishMoney, groceryFit, roughMoney } from '../engine/grocery';
 import { planDayName, dayAfter, exclusionReasons, eligibleRecipes, familyScore, isSoup, isVegDish, missingFavourite, predictedStars, spiceRule } from '../engine/planner';
-import { useApp } from '../state';
+import { useApp, useCosts } from '../state';
 import { AppState, PlannedDish, Recipe } from '../types';
 import { PotRating } from './PotRating';
 import { Button, C, Chip, F, Icon, IconButton, Label, Notice, Row, Text, chillies, pots } from '../ui';
@@ -37,6 +37,7 @@ export function DishDetail({ recipe: r, onClose }: { recipe: Recipe; onClose: ()
   const [showSteps, setShowSteps] = useState(false);
   const [cats, setCats] = useState(false);
   const { state, update, family } = useApp();
+  const costs = useCosts();
   const meal = mealFor(r, state);
   const mine2 = (state.collections ?? []).filter((c) => c.ids.includes(r.id));
   const mine = state.userPhotos?.[r.id];
@@ -66,7 +67,7 @@ export function DishDetail({ recipe: r, onClose }: { recipe: Recipe; onClose: ()
         )}
         <PhotoControls recipe={r} />
       </View>
-      <Text style={{ color: C.muted, fontSize: 14 }}>{cap(r.cuisine)} · {r.minutes} min · {chillies(r.spice)} · {dishMoney(r)}{(() => { const d = dishCostInfo(r); return d.paid ? ` (real prices for ${d.paid} of ${d.items} ingredients)` : ''; })()}</Text>
+      <Text style={{ color: C.muted, fontSize: 14 }}>{cap(r.cuisine)} · {r.minutes} min · {chillies(r.spice)}{costs ? ` · ${dishMoney(r)}` : ''}{(() => { const d = dishCostInfo(r); return costs && d.paid ? ` (real prices for ${d.paid} of ${d.items} ingredients)` : ''; })()}</Text>
       <Row style={{ marginTop: 8 }}>
         <Chip tone={fav ? 'brand' : 'plain'} icon={fav ? 'heart' : 'heart-outline'} label={fav ? 'In your favourites' : 'Add to favourites'} selected={fav}
           onPress={() => update((st) => ({ ...st, favourites: fav ? (st.favourites ?? []).filter((x) => x !== r.id) : [...(st.favourites ?? []), r.id] }))} />
@@ -226,6 +227,7 @@ export function DishPicker({ day, course, replace, onPick, onClose }: {
     .filter((e) => (course === 'soup') === isSoup(e.recipe) && (!term || e.recipe.name.toLowerCase().includes(term) || e.recipe.cuisine.includes(term))), [state, course, term]);
   const [groupBy, setGroupBy] = useState<'type' | 'cuisine'>('type');
   const [open, setOpen] = useState<string[]>([]);
+  const costs = useCosts();
   const TYPE_GROUPS: [string, string, string, (r: Recipe) => boolean][] = [
     ['chicken', 'Chicken', '🍗', (r) => r.protein === 'chicken'], ['pork', 'Pork', '🥓', (r) => r.protein === 'pork'],
     ['beef', 'Beef', '🥩', (r) => r.protein === 'beef' || (r.beef && r.protein === 'veg')], ['fish', 'Fish', '🐟', (r) => r.protein === 'fish'],
@@ -258,7 +260,7 @@ export function DishPicker({ day, course, replace, onPick, onClose }: {
       <DishPhoto recipe={x.r} size={56} />
       <View style={{ flex: 1, gap: 3 }}>
         <Text style={{ fontFamily: F.display, fontSize: 15 }}>{x.r.name}</Text>
-        <Text style={{ color: C.muted, fontSize: 12 }}>{cap(x.r.cuisine)} · {x.r.minutes} min · {chillies(x.r.spice)} · {roughMoney(dishCost(x.r))}</Text>
+        <Text style={{ color: C.muted, fontSize: 12 }}>{cap(x.r.cuisine)} · {x.r.minutes} min · {chillies(x.r.spice)}{costs ? ` · ${roughMoney(dishCost(x.r))}` : ''}</Text>
         <PotRating recipe={x.r} />
         {!x.blocked && x.after.length > 0 && <Text style={{ color: C.muted, fontSize: 12 }}>{planDayName(plan, day)} would be: {x.after.join(' · ')}</Text>}
         {x.blocked ? <Text style={{ color: C.amber, fontSize: 12 }}>{x.blocked}</Text> : (

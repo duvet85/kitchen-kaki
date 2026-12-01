@@ -153,6 +153,8 @@ export interface Settings {
   newPerDay: number;
   /** 0 = no budget */
   weeklyBudget: number;
+  /** false = the family switched costs off: no prices, dish or week costs, budget or receipt scanning anywhere */
+  showCosts?: boolean;
   /** soups spread over the week (older saved data has none set: see soupsPerWeek()) */
   soupsPerWeek?: number;
   /** the days the owner picked for soups (0 = Monday). Missing = spread out automatically; fewer than soupsPerWeek = the rest are spread out */
